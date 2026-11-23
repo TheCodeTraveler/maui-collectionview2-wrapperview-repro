@@ -36,7 +36,7 @@ foreach ($scenario in $Scenarios.Split(',')) {
         Write-Host "REPRO-RESULT scenario=$scenario handler=$($result.handler) outcome=$($result.outcome)"
     } else {
         $outcome = if ($timedOut) { 'timed-out' } elseif (Test-Path $started) { 'crashed' } else { 'not-run' }
-        $hex = if ($null -ne $process.ExitCode) { '0x{0:X8}' -f [uint32]$process.ExitCode } else { 'unknown' }
+        $hex = if ($null -ne $process.ExitCode) { '0x{0:X8}' -f ([int64]$process.ExitCode -band 0xFFFFFFFFL) } else { 'unknown' }
         @{ scenario = $scenario; handler = 'unknown'; outcome = $outcome; detail = "exit code $hex"; exceptions = @() } | ConvertTo-Json | Set-Content $json
         Write-Host "REPRO-RESULT scenario=$scenario handler=unknown outcome=$outcome (exit code $hex)"
     }

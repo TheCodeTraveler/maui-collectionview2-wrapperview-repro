@@ -1,35 +1,46 @@
 # MAUI Windows CollectionView2: non-layout item root that gains a WrapperView crashes
 
-On Windows, .NET MAUI 11's default `CollectionViewHandler2` hosts a non-layout item-template root (`Label`, `Image`, `Shape`, `ActivityIndicator`) directly as the `Content` of a WinUI `ContentControl`. When that view later needs a `WrapperView` (Background, Clip, Shadow, Image `AspectFill`), `SetupContainer` throws `COMException 0x800F1000` ("Element is already the child of another element"), and removing the wrapper leaves the item blank.
+On Windows, .NET MAUI 11's default `CollectionViewHandler2` hosts a non-layout item-template root (`Label`, `Image`; Shape and ActivityIndicator by source reading only) directly as the `Content` of a WinUI `ContentControl`. When that view later needs a `WrapperView` (Background, Clip, Shadow, Image `AspectFill`), `SetupContainer` throws `COMException 0x800F1000` ("Element is already the child of another element"), and removing the wrapper leaves the item blank.
 
-## Reproduce locally (Windows x64, .NET SDK 11.0.100)
+## Reproduce locally (Windows x64)
+
+Prerequisites: .NET SDK 11.0.100 (`global.json`) and the MAUI Windows workload:
 
 ```powershell
-dotnet publish MauiCv2Repro.csproj -c Release -p:UseWindowsCollectionView2Handler=true -o out/app
-./eng/run-scenarios.ps1 -AppDirectory out/app -ResultsDirectory results/cv2 -Scenarios 's1-label-background-after-load'
+dotnet workload install maui-windows
 ```
 
-Expected: `REPRO-RESULT scenario=s1-label-background-after-load handler=CollectionViewHandler2 outcome=clean`.
-Observed: `outcome=com-exception-0x800F1000`.
+One command per leg (publishes, runs every scenario in its own process, asserts):
+
+```powershell
+./eng/repro.ps1 -Leg cv2   # the bug
+./eng/repro.ps1 -Leg cv1   # the control
+```
+
+Expected on `cv2`: `BUG REPRODUCED ... threw 0x800F1000 from SetupContainer, s2 left the item blank, workaround c1 clean`.
+Expected on `cv1`: `CONTROL CLEAN`.
 
 ## Versions
 
 - Microsoft.Maui.Controls 11.0.10, `net11.0-windows10.0.19041.0`, unpackaged, self-contained, CoreCLR
-- .NET SDK 11.0.100 (`global.json`), runner `windows-2025`
+- .NET SDK 11.0.100 (`global.json`)
+- Microsoft.WindowsAppSDK and the runner OS: the resolved values are written to `results/versions.txt` and the job summary of each CI run (runner `windows-2025`)
 
 ## Legs
 
-`.github/workflows/repro.yml` runs each leg in Debug and Release. The app tests itself, one scenario per process, and writes `results/<leg>-<config>/<scenario>.json`. `eng/assert-results.ps1` compares each result with `eng/expected.json` and fails on a mismatch, a missing result file or the wrong handler (no vacuous pass). The workflow is green only when every leg matches.
+`.github/workflows/repro.yml` runs each leg in Debug and Release. The app tests itself, one scenario per process, and writes `results/<leg>-<config>/<scenario>.json` with every exception's full `ToString()`. `eng/assert-results.ps1` compares each result with `eng/expected.json` and fails on a mismatch, a missing result file, the wrong handler, or a `0x800F1000` that was not thrown from `SetupContainer` at the trigger step. A scenario whose trigger did not take effect reports `trigger-not-applied` and fails, so nothing passes vacuously.
 
 | Leg | Handler | Scenarios | Expected |
 | --- | --- | --- | --- |
-| `cv2` (bug) | `CollectionViewHandler2` (default) | s1 Label Background after load, s3 Selected-state Background, s4 Shadow after load, s6 Header Label Background after load | `COMException 0x800F1000` |
+| `cv2` (bug) | `CollectionViewHandler2` (default) | s1 Label Background after load, s3 Selected-state Background, s4 Shadow after load, s5 Image `AspectFill` set after load, s6 Header Label Background after load, s7 Label Clip after load | `COMException 0x800F1000` |
 | | | s2 Label Background set in template, then cleared | item left blank |
-| | | s5 Image `AspectFill` in template | `0x800F1000` (or process crash) |
 | | | c1 Grid-wrapped Label (workaround) | clean |
-| `cv1` (control) | `CollectionViewHandler` (`UseWindowsCollectionView2Handler=false`) | s1-s5, c1 | clean |
+| | | c2 Image `AspectFill` set in the template | clean (the wrapper is created before the view has a parent) |
+| `cv1` (control) | `CollectionViewHandler` (`UseWindowsCollectionView2Handler=false`) | s1-s7, c1, c2 | clean |
 
-No user-code fix exists for the handler itself: `SetupContainer` is internal to MAUI. The workaround (c1) is wrapping the item root in a `Grid` or `ContentView`; the other is `UseWindowsCollectionView2Handler=false`.
+Shape and ActivityIndicator are affected by the same code path (`NeedsContainer` plus `SetupContainer`), but no scenario exercises them; that part is from reading the source only.
+
+Workarounds: wrap the item root in a `Grid` or `ContentView` (c1), or set `UseWindowsCollectionView2Handler=false`. A user-code fix of the handler itself is also possible but awkward: `LabelHandler.SetupContainer` and `RemoveContainer` are `protected override` in a public class and `ViewHandler.ContainerView` has a public getter, so a custom handler subclass could re-parent correctly, whereas the base `ViewHandler<,>` implementation is the real fix.
 
 CI: (run link added after the first run)
 Upstream issue: (to be filed)

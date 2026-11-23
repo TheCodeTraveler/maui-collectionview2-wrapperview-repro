@@ -17,13 +17,6 @@ jobs:
       matrix:
         leg: [cv2, cv1]
         configuration: [Debug, Release]
-        include:
-          - leg: cv2
-            use-cv2: 'true'
-            scenarios: 's1-label-background-after-load,s2-label-background-removed,s3-label-selected-state-background,s4-label-shadow-after-load,s5-image-aspectfill-in-template,s6-label-header-background-after-load,c1-grid-wrapped-label-background-after-load'
-          - leg: cv1
-            use-cv2: 'false'
-            scenarios: 's1-label-background-after-load,s2-label-background-removed,s3-label-selected-state-background,s4-label-shadow-after-load,s5-image-aspectfill-in-template,c1-grid-wrapped-label-background-after-load'
     steps:
       - name: Setup repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,22 +26,28 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore and Build the repro app (UseWindowsCollectionView2Handler=${{ matrix.use-cv2 }})
+      - name: Install .NET MAUI Windows workload
+        shell: pwsh
+        run: |
+          dotnet workload install maui-windows
+          if ($LASTEXITCODE -ne 0) { throw "dotnet workload install failed with exit code $LASTEXITCODE" }
+          dotnet workload list
+
+      - name: Publish, run every scenario and assert (${{ matrix.leg }}, ${{ matrix.configuration }})
+        shell: pwsh
+        run: ./eng/repro.ps1 -Leg ${{ matrix.leg }} -Configuration ${{ matrix.configuration }}
+
+      - name: Record resolved versions
+        if: always()
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path results | Out-Null
-          dotnet publish MauiCv2Repro.csproj -c ${{ matrix.configuration }} -p:UseWindowsCollectionView2Handler=${{ matrix.use-cv2 }} -o out/app 2>&1 | Tee-Object -FilePath results/build-${{ matrix.leg }}-${{ matrix.configuration }}.log
-          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+          $windowsAppSdk = Get-ChildItem -Path "$env:USERPROFILE/.nuget/packages/microsoft.windowsappsdk" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          $versions = "Runner OS: $env:ImageOS / $env:ImageVersion`nMicrosoft.WindowsAppSDK: $windowsAppSdk`n"
+          $versions | Tee-Object -FilePath results/versions.txt
+          $versions | Add-Content -Path $env:GITHUB_STEP_SUMMARY
 
-      - name: Run each scenario in its own process
-        shell: pwsh
-        run: ./eng/run-scenarios.ps1 -AppDirectory out/app -ResultsDirectory results/${{ matrix.leg }}-${{ matrix.configuration }} -Scenarios '${{ matrix.scenarios }}'
-
-      - name: Assert every scenario matches eng/expected.json
-        shell: pwsh
-        run: ./eng/assert-results.ps1 -Leg ${{ matrix.leg }} -ResultsDirectory results/${{ matrix.leg }}-${{ matrix.configuration }} -Configuration ${{ matrix.configuration }}
-
-      - name: Run upload of results and logs
+      - name: Upload results and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -6,9 +6,11 @@
       "s2-label-background-removed": ["blank"],
       "s3-label-selected-state-background": ["com-exception-0x800F1000"],
       "s4-label-shadow-after-load": ["com-exception-0x800F1000"],
-      "s5-image-aspectfill-in-template": ["com-exception-0x800F1000", "crashed"],
+      "s5-image-aspectfill-after-load": ["com-exception-0x800F1000"],
       "s6-label-header-background-after-load": ["com-exception-0x800F1000"],
-      "c1-grid-wrapped-label-background-after-load": ["clean"]
+      "s7-label-clip-after-load": ["com-exception-0x800F1000"],
+      "c1-grid-wrapped-label-background-after-load": ["clean"],
+      "c2-image-aspectfill-in-template": ["clean"]
     }
   },
   "cv1": {
@@ -18,8 +20,11 @@
       "s2-label-background-removed": ["clean"],
       "s3-label-selected-state-background": ["clean"],
       "s4-label-shadow-after-load": ["clean"],
-      "s5-image-aspectfill-in-template": ["clean"],
-      "c1-grid-wrapped-label-background-after-load": ["clean"]
+      "s5-image-aspectfill-after-load": ["clean"],
+      "s6-label-header-background-after-load": ["clean"],
+      "s7-label-clip-after-load": ["clean"],
+      "c1-grid-wrapped-label-background-after-load": ["clean"],
+      "c2-image-aspectfill-in-template": ["clean"]
     }
   }
 }
