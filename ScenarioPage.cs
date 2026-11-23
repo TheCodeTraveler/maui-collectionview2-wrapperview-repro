@@ -1,5 +1,4 @@
-using Microsoft.Maui.Controls;
-using Microsoft.UI.Xaml;
+
 
 namespace MauiCv2Repro;
 
@@ -139,7 +138,7 @@ public class ScenarioPage : ContentPage
 	// A view whose platform element is no longer in the visual tree is the blank item the bug leaves behind.
 	(string Outcome, string Detail) DescribeVisibility()
 	{
-		var platformView = (root as IView)?.Handler?.PlatformView as FrameworkElement;
+		var platformView = (root as IView)?.Handler?.PlatformView as Microsoft.UI.Xaml.FrameworkElement;
 		if (platformView is null)
 		{
 			return ("clean", "root has no platform view to inspect");
