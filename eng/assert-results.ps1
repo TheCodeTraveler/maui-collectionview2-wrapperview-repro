@@ -5,7 +5,7 @@
     0x800F1000 exception that was not thrown from SetupContainer at the trigger step).
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('cv2', 'cv1')][string]$Leg,
+    [Parameter(Mandatory)][ValidateSet('cv2', 'cv1', 'cv2-fix')][string]$Leg,
     [Parameter(Mandatory)][string]$ResultsDirectory,
     [Parameter(Mandatory)][string]$Configuration
 )
@@ -28,6 +28,7 @@ foreach ($property in $legExpectation.scenarios.PSObject.Properties) {
     $result = Get-Content $path -Raw | ConvertFrom-Json
     $outcomeOk = $property.Value -contains $result.outcome
     $handlerOk = $result.handler -eq $legExpectation.handler
+    if ($legExpectation.subjectHandlerPrefix) { $handlerOk = $handlerOk -and ([string]$result.subjectHandler).StartsWith($legExpectation.subjectHandlerPrefix, [StringComparison]::Ordinal) }
     $thrownFrom = '-'
     $throwOk = $true
     if ($result.outcome -eq 'com-exception-0x800F1000') {
@@ -57,6 +58,8 @@ $verdict = if ($failures -gt 0) {
     "MISMATCH on leg $Leg ($Configuration): $failures scenario(s) did not match eng/expected.json."
 } elseif ($Leg -eq 'cv2') {
     "BUG REPRODUCED on cv2 ($Configuration): $comResults scenarios threw 0x800F1000 from SetupContainer, s2 left the item blank, workaround c1 clean."
+} elseif ($Leg -eq 'cv2-fix') {
+    "FIX VERIFIED on cv2-fix ($Configuration): with ContentControl-aware Label and Image handlers every scenario is clean."
 } else {
     "CONTROL CLEAN on cv1 ($Configuration): every scenario clean."
 }

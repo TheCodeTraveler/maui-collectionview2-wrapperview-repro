@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace MauiCv2Repro;
@@ -33,7 +32,7 @@ public static class Recorder
 			e.Handled = true;
 		};
 
-		// The stack of an exception that reaches UnhandledException has already unwound, so capture it where it is thrown.
+		// The stack of an exception that reaches UnhandledException has already unwound, and e.Exception.ToString() holds only the throwing frame, so append the callers.
 		AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
 		{
 			if (isRecordingFirstChance || e.Exception.HResult != unchecked((int)0x800F1000))
@@ -46,7 +45,7 @@ public static class Recorder
 			{
 				lock (firstChanceStacks)
 				{
-					firstChanceStacks.Add(e.Exception.ToString());
+					firstChanceStacks.Add(e.Exception.ToString() + Environment.NewLine + Environment.StackTrace);
 				}
 			}
 			finally
@@ -64,7 +63,7 @@ public static class Recorder
 		}
 	}
 
-	public static void Finish(string handlerType, string outcomeWhenNoException, string detail)
+	public static void Finish(string handlerType, string subjectHandlerType, string outcomeWhenNoException, string detail)
 	{
 		RecordedException[] recorded;
 		lock (exceptions)
@@ -83,7 +82,7 @@ public static class Recorder
 		}
 
 		Directory.CreateDirectory(OutputDirectory);
-		var result = new { scenario = ScenarioId, handler = handlerType, outcome, detail, trigger = Trigger, exceptions = recorded, firstChanceStacks = firstChance };
+		var result = new { scenario = ScenarioId, handler = handlerType, subjectHandler = subjectHandlerType, outcome, detail, trigger = Trigger, exceptions = recorded, firstChanceStacks = firstChance };
 		File.WriteAllText(Path.Combine(OutputDirectory, $"{ScenarioId}.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
 		Console.WriteLine($"REPRO-RESULT scenario={ScenarioId} handler={handlerType} outcome={outcome}");
 		Console.Out.Flush();

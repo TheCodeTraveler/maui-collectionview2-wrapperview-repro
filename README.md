@@ -4,7 +4,7 @@ On Windows, .NET MAUI 11's default `CollectionViewHandler2` hosts a non-layout i
 
 ## Reproduce locally (Windows x64)
 
-Prerequisites: .NET SDK 11.0.100 (`global.json`) and the MAUI Windows workload:
+Prerequisites: PowerShell 7 (`pwsh`), .NET SDK 11.0.100 (`global.json`) and the MAUI Windows workload:
 
 ```powershell
 dotnet workload install maui-windows
@@ -15,10 +15,12 @@ One command per leg (publishes, runs every scenario in its own process, asserts)
 ```powershell
 ./eng/repro.ps1 -Leg cv2   # the bug
 ./eng/repro.ps1 -Leg cv1   # the control
+./eng/repro.ps1 -Leg cv2-fix   # the fix, applied from user code
 ```
 
 Expected on `cv2`: `BUG REPRODUCED ... threw 0x800F1000 from SetupContainer, s2 left the item blank, workaround c1 clean`.
 Expected on `cv1`: `CONTROL CLEAN`.
+Expected on `cv2-fix`: `FIX VERIFIED ... every scenario is clean`.
 
 ## Versions
 
@@ -35,12 +37,13 @@ Expected on `cv1`: `CONTROL CLEAN`.
 | `cv2` (bug) | `CollectionViewHandler2` (default) | s1 Label Background after load, s3 Selected-state Background, s4 Shadow after load, s5 Image `AspectFill` set after load, s6 Header Label Background after load, s7 Label Clip after load | `COMException 0x800F1000` |
 | | | s2 Label Background set in template, then cleared | item left blank |
 | | | c1 Grid-wrapped Label (workaround) | clean |
-| | | c2 Image `AspectFill` set in the template | clean (the wrapper is created before the view has a parent) |
+| | | c2 Image `AspectFill` set in the template | clean, with a WrapperView already in place (the wrapper is created before the view has a parent) |
+| `cv2-fix` (fix) | `CollectionViewHandler2` with `ContentControlAware` Label and Image handlers (`REPRO_FIX=1`) | the same 9 scenarios as `cv2` | all clean |
 | `cv1` (control) | `CollectionViewHandler` (`UseWindowsCollectionView2Handler=false`) | s1-s7, c1, c2 | clean |
 
 Shape and ActivityIndicator are affected by the same code path (`NeedsContainer` plus `SetupContainer`), but no scenario exercises them; that part is from reading the source only.
 
-Workarounds: wrap the item root in a `Grid` or `ContentView` (c1), or set `UseWindowsCollectionView2Handler=false`. A user-code fix of the handler itself is also possible but awkward: `LabelHandler.SetupContainer` and `RemoveContainer` are `protected override` in a public class and `ViewHandler.ContainerView` has a public getter, so a custom handler subclass could re-parent correctly, whereas the base `ViewHandler<,>` implementation is the real fix.
+Workarounds: wrap the item root in a `Grid` or `ContentView` (c1), or set `UseWindowsCollectionView2Handler=false`. The `cv2-fix` leg proves the recommended fix works from user code: `Platforms/Windows/ContentControlAwareHandlers.cs` subclasses `LabelHandler` and `ImageHandler` so `SetupContainer` and `RemoveContainer` re-parent through a `ContentControl` host. The real fix belongs in the base `ViewHandler<,>`.
 
 CI: (run link added after the first run)
 Upstream issue: (to be filed)

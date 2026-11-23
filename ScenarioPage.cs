@@ -1,5 +1,3 @@
-
-
 namespace MauiCv2Repro;
 
 public class ScenarioPage : ContentPage
@@ -19,23 +17,23 @@ public class ScenarioPage : ContentPage
 			try
 			{
 				var (outcomeWhenNoException, detail) = await RunScenarioAsync(Recorder.ScenarioId);
-				Recorder.Finish(collectionView?.Handler?.GetType().Name ?? "none", outcomeWhenNoException, detail);
+				Recorder.Finish(collectionView?.Handler?.GetType().Name ?? "none", subject?.Handler?.GetType().Name ?? "none", outcomeWhenNoException, detail);
 			}
 			catch (Exception exception)
 			{
 				Recorder.Record("RunScenarioAsync", exception);
-				Recorder.Finish(collectionView?.Handler?.GetType().Name ?? "none", "clean", "scenario setup threw");
+				Recorder.Finish(collectionView?.Handler?.GetType().Name ?? "none", subject?.Handler?.GetType().Name ?? "none", "setup-failed", "scenario setup threw");
 			}
 		};
 	}
 
-	enum Expectation { WrapperAfterAct, WrapperThenRemoved, VisibleOnly }
+	enum Expectation { WrapperAfterAct, WrapperThenRemoved }
 
 	async Task<(string Outcome, string Detail)> RunScenarioAsync(string scenario)
 	{
 		Expectation expectation = Expectation.WrapperAfterAct;
 		Color? backgroundToVerify = null;
-		var removedWrapperBeforeClear = true;
+		var hadWrapperBeforeClear = true;
 
 		switch (scenario)
 		{
@@ -49,7 +47,7 @@ public class ScenarioPage : ContentPage
 				expectation = Expectation.WrapperThenRemoved;
 				ShowItems(() => ItemOf(new Label { Text = "item", BackgroundColor = Colors.Red }));
 				await WaitUntilLoadedAsync();
-				removedWrapperBeforeClear = ContainerOf(subject) is Microsoft.Maui.Platform.WrapperView;
+				hadWrapperBeforeClear = ContainerOf(subject) is Microsoft.Maui.Platform.WrapperView;
 				Act("clear Label.BackgroundColor", () => ((Label)subject!).BackgroundColor = null);
 				break;
 
@@ -108,7 +106,6 @@ public class ScenarioPage : ContentPage
 				break;
 
 			case "c2-image-aspectfill-in-template":
-				expectation = Expectation.VisibleOnly;
 				ShowItems(() => ItemOf(new Image { Source = ImageSource.FromStream(() => new MemoryStream(onePixelPng)), Aspect = Aspect.AspectFill, WidthRequest = 100, HeightRequest = 100 }));
 				await WaitUntilLoadedAsync();
 				break;
@@ -118,7 +115,7 @@ public class ScenarioPage : ContentPage
 		}
 
 		await Task.Delay(1500);
-		return Describe(expectation, backgroundToVerify, removedWrapperBeforeClear);
+		return Describe(expectation, backgroundToVerify, hadWrapperBeforeClear);
 	}
 
 	static (VisualElement Root, VisualElement Subject) ItemOf(VisualElement itemRoot) => (itemRoot, itemRoot);
@@ -182,31 +179,26 @@ public class ScenarioPage : ContentPage
 		var container = ContainerOf(subject);
 		var detail = $"platform view {platformView.GetType().Name} IsLoaded={platformView.IsLoaded} Parent={platformView.Parent?.GetType().Name ?? "null"} Container={container?.GetType().Name ?? "null"}";
 
-		switch (expectation)
+		if (expectation == Expectation.WrapperAfterAct)
 		{
-			case Expectation.WrapperAfterAct:
-				if (container is not Microsoft.Maui.Platform.WrapperView || !ReferenceEquals(platformView.Parent, container) || !platformView.IsLoaded)
-				{
-					return ("trigger-not-applied", $"expected a loaded WrapperView parent after the trigger: {detail}");
-				}
+			if (container is not Microsoft.Maui.Platform.WrapperView || !ReferenceEquals(platformView.Parent, container) || !platformView.IsLoaded)
+			{
+				return ("trigger-not-applied", $"expected a loaded WrapperView parent after the trigger: {detail}");
+			}
 
-				if (backgroundToVerify is not null && subject?.BackgroundColor != backgroundToVerify)
-				{
-					return ("trigger-not-applied", $"the selected state never applied the background: {detail}");
-				}
+			if (backgroundToVerify is not null && subject?.BackgroundColor != backgroundToVerify)
+			{
+				return ("trigger-not-applied", $"the selected state never applied the background: {detail}");
+			}
 
-				return ("clean", detail);
-
-			case Expectation.WrapperThenRemoved:
-				if (!hadWrapperBeforeClear || container is not null)
-				{
-					return ("trigger-not-applied", $"expected a WrapperView before the clear and none after (hadWrapperBeforeClear={hadWrapperBeforeClear}): {detail}");
-				}
-
-				return (platformView.IsLoaded && platformView.Parent is not null ? "clean" : "blank", detail);
-
-			default:
-				return (platformView.IsLoaded && platformView.Parent is not null ? "clean" : "blank", detail);
+			return ("clean", detail);
 		}
+
+		if (!hadWrapperBeforeClear || container is not null)
+		{
+			return ("trigger-not-applied", $"expected a WrapperView before the clear and none after (hadWrapperBeforeClear={hadWrapperBeforeClear}): {detail}");
+		}
+
+		return (platformView.IsLoaded && platformView.Parent is not null ? "clean" : "blank", detail);
 	}
 }

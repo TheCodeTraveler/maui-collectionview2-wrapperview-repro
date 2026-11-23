@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [cv2, cv1]
+        leg: [cv2, cv1, cv2-fix]
         configuration: [Debug, Release]
     steps:
       - name: Setup repository
@@ -33,19 +33,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "dotnet workload install failed with exit code $LASTEXITCODE" }
           dotnet workload list
 
-      - name: Publish, run every scenario and assert (${{ matrix.leg }}, ${{ matrix.configuration }})
+      - name: Build the app (${{ matrix.leg }}, ${{ matrix.configuration }})
         shell: pwsh
-        run: ./eng/repro.ps1 -Leg ${{ matrix.leg }} -Configuration ${{ matrix.configuration }}
+        run: ./eng/repro.ps1 -Leg ${{ matrix.leg }} -Configuration ${{ matrix.configuration }} -Phase Build
 
-      - name: Record resolved versions
-        if: always()
+      - name: Run every scenario (${{ matrix.leg }}, ${{ matrix.configuration }})
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path results | Out-Null
-          $windowsAppSdk = Get-ChildItem -Path "$env:USERPROFILE/.nuget/packages/microsoft.windowsappsdk" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
-          $versions = "Runner OS: $env:ImageOS / $env:ImageVersion`nMicrosoft.WindowsAppSDK: $windowsAppSdk`n"
-          $versions | Tee-Object -FilePath results/versions.txt
-          $versions | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+        run: ./eng/repro.ps1 -Leg ${{ matrix.leg }} -Configuration ${{ matrix.configuration }} -Phase Run
+
+      - name: Assert results match eng/expected.json (${{ matrix.leg }}, ${{ matrix.configuration }})
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./eng/repro.ps1 -Leg ${{ matrix.leg }} -Configuration ${{ matrix.configuration }} -Phase Assert
 
       - name: Upload results and logs
         if: always()

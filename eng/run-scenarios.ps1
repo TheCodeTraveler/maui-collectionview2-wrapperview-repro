@@ -6,6 +6,7 @@
     (outcome "crashed"); one with neither never ran (outcome "not-run", which fails the assertion).
 #>
 param(
+    [Parameter(Mandatory)][ValidateSet('cv2', 'cv1', 'cv2-fix')][string]$Leg,
     [Parameter(Mandatory)][string]$AppDirectory,
     [Parameter(Mandatory)][string]$ResultsDirectory,
     [Parameter(Mandatory)][string]$Scenarios,
@@ -17,11 +18,17 @@ $exe = Join-Path $AppDirectory 'MauiCv2Repro.exe'
 if (-not (Test-Path $exe)) { throw "The app was not built: $exe is missing." }
 New-Item -ItemType Directory -Force -Path $ResultsDirectory | Out-Null
 
+if ($Leg -eq 'cv2-fix') { $env:REPRO_FIX = '1' } else { Remove-Item Env:REPRO_FIX -ErrorAction SilentlyContinue }
+
 foreach ($scenario in $Scenarios.Split(',')) {
     $env:REPRO_SCENARIO = $scenario
     $env:REPRO_OUT_DIR = $ResultsDirectory
     Write-Host "::group::Run $scenario"
+    $json = Join-Path $ResultsDirectory "$scenario.json"
+    $started = Join-Path $ResultsDirectory "$scenario.started"
+    Remove-Item $json, $started -ErrorAction SilentlyContinue
     $process = Start-Process -FilePath $exe -PassThru
+    # Reading Handle keeps the process handle so ExitCode stays readable after exit.
     $null = $process.Handle
     if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
         Write-Host "Timed out after $TimeoutSeconds s; killing the app."
@@ -29,8 +36,6 @@ foreach ($scenario in $Scenarios.Split(',')) {
         $process.WaitForExit()
         $timedOut = $true
     } else { $timedOut = $false }
-    $json = Join-Path $ResultsDirectory "$scenario.json"
-    $started = Join-Path $ResultsDirectory "$scenario.started"
     if (Test-Path $json) {
         $result = Get-Content $json -Raw | ConvertFrom-Json
         Write-Host "REPRO-RESULT scenario=$scenario handler=$($result.handler) outcome=$($result.outcome)"
