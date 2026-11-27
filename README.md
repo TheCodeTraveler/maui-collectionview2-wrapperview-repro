@@ -1,6 +1,6 @@
-# MAUI Windows CollectionView2: non-layout item root that gains a WrapperView crashes
+# MAUI Windows CollectionView2: non-layout item root that gains a WrapperView throws COMException 0x800F1000
 
-On Windows, .NET MAUI 11's default `CollectionViewHandler2` hosts a non-layout item-template root (`Label`, `Image`; Shape and ActivityIndicator by source reading only) directly as the `Content` of a WinUI `ContentControl`. When that view later needs a `WrapperView` (Background, Clip, Shadow, Image `AspectFill`), `SetupContainer` throws `COMException 0x800F1000` ("Element is already the child of another element"), and removing the wrapper leaves the item blank.
+On Windows, .NET MAUI 11's default `CollectionViewHandler2` hosts a non-layout item-template root (`Label`, `Image`; Shape and ActivityIndicator by source reading only) directly as the `Content` of a WinUI `ContentControl`. When that view later needs a `WrapperView` (Background, Clip, Shadow, Image `AspectFill`), `SetupContainer` throws `COMException 0x800F1000` ("No installed components were detected."), and removing the wrapper leaves the item blank.
 
 ## Reproduce locally (Windows x64)
 
@@ -45,7 +45,7 @@ Shape and ActivityIndicator are affected by the same code path (`NeedsContainer`
 
 Workarounds: wrap the item root in a `Grid` or `ContentView` (c1), or set `UseWindowsCollectionView2Handler=false`. The `cv2-fix` leg proves the recommended fix works from user code: `Platforms/Windows/ContentControlAwareHandlers.cs` subclasses `LabelHandler` and `ImageHandler` so `SetupContainer` and `RemoveContainer` re-parent through a `ContentControl` host. The real fix belongs in the base `ViewHandler<,>`.
 
-CI: (run link added after the first run)
+CI: https://github.com/TheCodeTraveler/maui-collectionview2-wrapperview-repro/actions/runs/45930373654 (green = every leg matched its expected result)
 Upstream issue: (to be filed)
 
 ## Root cause and recommended fix
