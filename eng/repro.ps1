@@ -18,8 +18,13 @@ $resultsDirectory = Join-Path $root "results/$Leg-$Configuration"
 New-Item -ItemType Directory -Force -Path $resultsDirectory | Out-Null
 
 if ($Phase -in 'All', 'Build') {
-    $switchArgument = if ($Leg -eq 'cv1') { @('-p:UseWindowsCollectionView2Handler=false') } else { @() }
-    dotnet publish (Join-Path $root 'MauiCv2Repro.csproj') -c $Configuration @switchArgument -o $appDirectory 2>&1 | Tee-Object -FilePath (Join-Path $resultsDirectory 'build.log')
+    $project = Join-Path $root 'MauiCv2Repro.csproj'
+    $buildLog = Join-Path $resultsDirectory 'build.log'
+    if ($Leg -eq 'cv1') {
+        dotnet publish $project -c $Configuration '--property:UseWindowsCollectionView2Handler=false' -o $appDirectory 2>&1 | Tee-Object -FilePath $buildLog
+    } else {
+        dotnet publish $project -c $Configuration -o $appDirectory 2>&1 | Tee-Object -FilePath $buildLog
+    }
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
     $assets = Get-Content (Join-Path $root 'obj/project.assets.json') -Raw | ConvertFrom-Json
