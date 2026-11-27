@@ -46,7 +46,7 @@ Shape and ActivityIndicator are affected by the same code path (`NeedsContainer`
 Workarounds: wrap the item root in a `Grid` or `ContentView` (c1), or set `UseWindowsCollectionView2Handler=false`. The `cv2-fix` leg proves the recommended fix works from user code: `Platforms/Windows/ContentControlAwareHandlers.cs` subclasses `LabelHandler` and `ImageHandler` so `SetupContainer` and `RemoveContainer` re-parent through a `ContentControl` host. The real fix belongs in the base `ViewHandler<,>`.
 
 CI: https://github.com/TheCodeTraveler/maui-collectionview2-wrapperview-repro/actions/runs/45930373654 (green = every leg matched its expected result)
-Upstream issue: (to be filed)
+Upstream issue: https://github.com/dotnet/maui/issues/40682
 
 ## Root cause and recommended fix
 
